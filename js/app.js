@@ -181,7 +181,7 @@ const VIEWS = {};
 VIEWS.welcome = () => `
 <div class="hero">
   <h1>Interview prep for embedded &amp; firmware engineers.</h1>
-  <p class="lead">Most prep is built for software roles: LeetCode, web-scale system design. Firmware interviews ask about bits, pointers, interrupts, RTOS and reading a datasheet. Byte Club checks where your C stands, then builds a day-by-day plan for that path.</p>
+  <p class="lead">Most prep is built for software roles: LeetCode, web-scale system design. Firmware interviews ask about bits, pointers, interrupts, RTOS and reading a datasheet. Byte Club checks where your C stands, builds a day-by-day plan for that path, and shows you which companies hire firmware engineers and how to reach the people who work there.</p>
   <div class="row"><a class="btn acc" href="#/start">Take the 5-minute skill check</a> <a class="btn ghost" href="#/roadmap">Browse the roadmap</a></div>
 </div>
 <div class="grid3 feats">
