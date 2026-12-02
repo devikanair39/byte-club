@@ -181,7 +181,6 @@ const VIEWS = {};
 VIEWS.welcome = () => `
 <div class="hero">
   <h1>Interview prep for embedded &amp; firmware engineers.</h1>
-  <p class="byline">by <a href="#/about">${esc(AUTHOR.name)}</a></p>
   <p class="lead">Most prep is built for software roles: LeetCode, web-scale system design. Firmware interviews ask about bits, pointers, interrupts, RTOS and reading a datasheet. Byte Club checks where your C stands, then builds a day-by-day plan for that path.</p>
   <div class="row"><a class="btn acc" href="#/start">Take the 5-minute skill check</a> <a class="btn ghost" href="#/roadmap">Browse the roadmap</a></div>
 </div>
@@ -631,8 +630,7 @@ function route() {
   const active = view === "day" ? "today" : view;
   $("#nav").innerHTML = navItems.map(([k, l]) => `<a href="#/${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("");
   $("#app").innerHTML = VIEWS[view](arg);
-  const credited = view === "welcome" || view === "about";
-  $("#foot").innerHTML = `<div class="stamp">${credited ? "" : `<b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>`}
+  $("#foot").innerHTML = `<div class="stamp"><b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>
     <span class="links">${AUTHOR.links.filter(l => l[1]).map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join("")}</span></div>`;
   typeHeading(view);
   if (view !== route.last) window.scrollTo(0, 0);

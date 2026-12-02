@@ -143,3 +143,4 @@ details.topic[open] .chev{transform:rotate(180deg)}
 .stamp .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
 details.feat>summary,details.topic>summary{color:var(--ink);font-weight:400}
 .tcur{display:inline-block;width:.45em;height:.85em;background:var(--acc);margin-left:3px;vertical-align:-.06em;animation:blink .7s steps(1) infinite}
+.hero h1{margin-bottom:16px}
