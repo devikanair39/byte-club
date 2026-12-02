@@ -406,7 +406,7 @@ VIEWS.about = () => `<h1>Why Byte Club exists</h1>
   <div class="card"><p>Embedded and firmware roles usually get lumped in with software engineering. So people prep the generic way: hundreds of LeetCode problems and web-scale system design.</p>
   <p>Firmware interviews look different. Expect questions like: what does volatile do, compare UART, SPI and I2C, what happens from reset to main(), write a ring buffer an ISR can use, why would you avoid malloc, explain priority inversion. Plus a deep dive into something you built.</p>
   <p>Byte Club is a free plan for that path: a quick skill check, a daily plan with the best free resources, a roadmap of what to know, and a list of who hires.</p>
-  <p>I'm ${esc(AUTHOR.name)}: ${esc(AUTHOR.title.replace(" · ", ", now an "))}. I built this while prepping for firmware roles myself.</p>
+  <p>I'm ${esc(AUTHOR.name)}. I was a firmware engineer at SanDisk, and I'm now doing my MS in ECE at the University of Washington. I built this while prepping for firmware roles myself. Say hi on ${AUTHOR.links.filter(l => l[1] && l[0] !== "GitHub").map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join(" or ")}.</p>
   <p class="mut small" style="margin-bottom:0">The first rule of Byte Club: you always talk about volatile. Everything is saved in your browser; there are no accounts.</p></div>
   ${S.profile ? "" : `<a class="btn acc" href="#/start">Take the skill check</a>`}`;
 
@@ -619,7 +619,7 @@ VIEWS.settings = () => {
 };
 
 /* ---------- router ---------- */
-const NAV = [["today","Today"],["plan","Plan"],["progress","Progress"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"],["settings","Settings"]];
+const NAV = [["today","Today"],["plan","Plan"],["progress","Progress"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"],["about","Why"],["settings","Settings"]];
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
   let [view, arg] = h.split("/");
@@ -627,16 +627,42 @@ function route() {
   const needsProfile = ["today","day","plan","settings","results","progress","check","ai"];
   if (!S.profile && needsProfile.includes(view)) view = "welcome";
   if (!VIEWS[view]) view = S.profile ? "today" : "welcome";
-  const navItems = S.profile ? NAV : [["welcome","Home"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"]];
+  const navItems = S.profile ? NAV : [["welcome","Home"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"],["about","Why"]];
   const active = view === "day" ? "today" : view;
   $("#nav").innerHTML = navItems.map(([k, l]) => `<a href="#/${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("");
   $("#app").innerHTML = VIEWS[view](arg);
   $("#foot").innerHTML = `<div class="stamp"><b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>
-    <span class="links">${AUTHOR.links.filter(l => l[1]).map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join("")}<a href="https://github.com/devikanair39/byte-club" target="_blank" rel="noopener">Source</a><a href="#/about">Why this exists</a></span></div>`;
+    <span class="links">${AUTHOR.links.filter(l => l[1]).map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join("")}</span></div>`;
+  typeHeading(view);
   if (view !== route.last) window.scrollTo(0, 0);
   route.last = view;
 }
 window.addEventListener("hashchange", route);
+
+/* Type each page's heading out once, the first time it's opened in this browser. */
+function typeHeading(view) {
+  const h = document.querySelector("#app h1");
+  if (!h) return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem("byteclub.typed") || "{}"); } catch (e) {}
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (seen[view] || reduce || h.children.length) return;
+  seen[view] = 1;
+  try { localStorage.setItem("byteclub.typed", JSON.stringify(seen)); } catch (e) {}
+  const full = h.textContent;
+  const step = Math.max(12, Math.min(38, 1100 / full.length));
+  h.style.minHeight = h.offsetHeight + "px";
+  h.textContent = "";
+  const txt = document.createTextNode(""), cur = document.createElement("span");
+  cur.className = "tcur"; h.append(txt, cur);
+  let i = 0;
+  (function tick() {
+    if (!h.isConnected) return;
+    txt.data = full.slice(0, ++i);
+    if (i < full.length) setTimeout(tick, step);
+    else setTimeout(() => { cur.remove(); h.style.minHeight = ""; }, 700);
+  })();
+}
 
 /* ---------- events ---------- */
 function rerender() { const y = window.scrollY; route(); window.scrollTo(0, y); }

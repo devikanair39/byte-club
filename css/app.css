@@ -20,7 +20,7 @@ nav a{padding:7px 11px;border-radius:8px;color:var(--mut);font-weight:500;font-s
 nav a:hover{background:var(--soft);text-decoration:none;color:var(--ink)}
 nav a.on{background:var(--ink);color:#fff}
 main{padding:26px 18px 40px}
-.foot{color:var(--mut);font-size:14px;padding-bottom:40px}
+.foot{color:var(--mut);font-size:14px;padding-bottom:40px;margin-top:24px}
 h1{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.5px}
 h2{font-size:20px;margin:28px 0 10px;letter-spacing:-.2px}
 h3{font-size:17px;margin:0 0 4px}
@@ -142,3 +142,4 @@ details.topic[open] .chev{transform:rotate(180deg)}
 .stamp b{color:var(--ink);font-size:15px}
 .stamp .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
 details.feat>summary,details.topic>summary{color:var(--ink);font-weight:400}
+.tcur{display:inline-block;width:.45em;height:.85em;background:var(--acc);margin-left:3px;vertical-align:-.06em;animation:blink .7s steps(1) infinite}

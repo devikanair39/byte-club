@@ -2,7 +2,7 @@
 const AUTHOR = {
   name: "Devika Nair",
   title: "Ex-firmware engineer at SanDisk · MS ECE student, University of Washington",
-  links: [["GitHub", "https://github.com/devikanair39"], ["LinkedIn", ""], ["X", ""]]
+  links: [["LinkedIn", "https://www.linkedin.com/in/devika38/"], ["X", "https://x.com/DevikaaNair"], ["GitHub", "https://github.com/devikanair39"]]
 };
 
 /* Topics, resources, quiz and companies.
