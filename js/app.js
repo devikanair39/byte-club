@@ -405,8 +405,13 @@ VIEWS.about = () => `<h1>Why Byte Club exists</h1>
   <div class="card"><p>Embedded and firmware roles usually get lumped in with software engineering. So people prep the generic way: hundreds of LeetCode problems and web-scale system design.</p>
   <p>Firmware interviews look different. Expect questions like: what does volatile do, compare UART, SPI and I2C, what happens from reset to main(), write a ring buffer an ISR can use, why would you avoid malloc, explain priority inversion. Plus a deep dive into something you built.</p>
   <p>Byte Club is a free plan for that path: a quick skill check, a daily plan with the best free resources, a roadmap of what to know, and a list of who hires.</p>
-  <p>I'm ${esc(AUTHOR.name)}. I was a firmware engineer at SanDisk, and I'm now doing my MS in ECE at the University of Washington. I built this while prepping for firmware roles myself. Say hi on ${AUTHOR.links.filter(l => l[1] && l[0] !== "GitHub").map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join(" or ")}.</p>
+
   <p class="mut small" style="margin-bottom:0">The first rule of Byte Club: you always talk about volatile. Everything is saved in your browser; there are no accounts.</p></div>
+  <div class="card me"><div class="step">About me</div><h2 style="margin-top:4px">Hi, I'm Devika.</h2>
+  <p>I did embedded work on flash at SanDisk, which is where I fell for memory: how an SSD quietly spreads your writes around so no single block wears out first. I liked it enough to build my own wear-leveling simulator later at UW.</p>
+  <p>These days I'm doing my MS in ECE at the University of Washington, TA-ing a GPU computing course, and relearning C from scratch for firmware interviews. That last part is how this site happened.</p>
+  <p>Things I'll happily talk about for too long: NAND flash, why empty flash reads <code>0xFF</code>, where your SSD's write amplification comes from, and whether HBM is worth all that wafer.</p>
+  <p style="margin-bottom:0">If you're prepping for embedded roles, hiring for one, or just want to nerd out about memory, say hi on ${AUTHOR.links.filter(l => l[1] && l[0] !== "GitHub").map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join(" or ")}. In Seattle? Let's grab a coffee.</p></div>
   ${S.profile ? "" : `<a class="btn acc" href="#/start">Take the skill check</a>`}`;
 
 /* ---------- weekly check-in ---------- */

@@ -144,3 +144,5 @@ details.topic[open] .chev{transform:rotate(180deg)}
 details.feat>summary,details.topic>summary{color:var(--ink);font-weight:400}
 .tcur{display:inline-block;width:.45em;height:.85em;background:var(--acc);margin-left:3px;vertical-align:-.06em;animation:blink .7s steps(1) infinite}
 .hero h1{margin-bottom:16px}
+.me{border-left:4px solid var(--acc)}
+.me code{font-family:var(--mono);background:var(--soft);padding:1px 5px;border-radius:5px;font-size:.92em}
