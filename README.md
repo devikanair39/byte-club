@@ -12,7 +12,9 @@ So this is the plan I wish I'd had.
 
 You start with a short C quiz and rate yourself on a few areas (architecture, OS, embedded, RTOS, C++). Pick what you're aiming for: general embedded, SSD/flash firmware, GPU/accelerator work, or embedded Linux. It builds a day-by-day plan from that and skips what you already know.
 
-Each day is one topic: something to read or watch, something small to build in C, a LeetCode problem or two, and a quick revision of the day before. Every seventh day is a review. If you miss something, it shows up in a catch-up list the next day.
+Each day is one topic: something to read or watch, something small to build in C, a LeetCode problem or two, and a quick revision of the day before. If you miss something, it shows up in a catch-up list the next day.
+
+Every seventh day is a review with a short check-in on that week's topics. Whatever you get wrong comes back as a reinforcement day in the next week (up to three a week), and the Progress page shows where you stand in each area. So the plan keeps adjusting to you instead of just running down a list.
 
 You can move days around, add your own tasks, put skipped topics back, or push the whole plan back a day when life happens.
 

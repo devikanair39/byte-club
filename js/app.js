@@ -17,7 +17,8 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { mem = S; }
 }
 let S = load() || fresh();
-function fresh() { return {v:1, profile:null, plan:[], done:{}, notes:{}, custom:{}, added:[], removed:[], stars:{}}; }
+function fresh() { return {v:1, profile:null, plan:[], done:{}, notes:{}, custom:{}, added:[], removed:[], stars:{}, checks:{}, reinforce:[]}; }
+S.checks = S.checks || {}; S.reinforce = S.reinforce || [];
 
 /* ---------- dates ---------- */
 const DAY = 86400000;
@@ -74,20 +75,35 @@ function buildPlan() {
   let w = 1;
   picked.forEach((id, i) => { plan.push(id); if ((i + 1) % 6 === 0) plan.push("review-" + (w++)); });
   S.plan = plan;
+  S.reinforce.forEach(r => insertReinforce(r));
 }
+function insertReinforce(r) {
+  if (S.plan.includes(r.id)) return;
+  let at = S.plan.indexOf(r.after);
+  if (at < 0) return;
+  at = Math.max(at + 1, Math.min(S.plan.length, todayIdx() + 1));
+  while (S.plan[at] && S.plan[at].startsWith("re-")) at++;
+  S.plan.splice(at, 0, r.id);
+  // keep the end date when possible: drop one practice day from the end
+  for (let j = S.plan.length - 1; j > at; j--) if (S.plan[j].startsWith("practice-")) { S.plan.splice(j, 1); return true; }
+  return false;
+}
+const reMod = id => MOD[id.split("~")[1]];
 
 /* ---------- day content ---------- */
 function prevModule(i) { for (let j = i - 1; j >= 0; j--) if (MOD[S.plan[j]]) return MOD[S.plan[j]]; return null; }
 function weekModules(i) { const out = []; for (let j = i - 1; j >= 0 && !S.plan[j].startsWith("review-"); j--) if (MOD[S.plan[j]]) out.unshift(MOD[S.plan[j]]); return out; }
+const weekNum = id => parseInt(id.split("-")[1], 10);
 function doneModules(i) { return S.plan.slice(0, i).map(id => MOD[id]).filter(Boolean); }
 
 function dayTitle(i) {
   const id = S.plan[i];
   if (MOD[id]) return MOD[id].t;
-  if (id.startsWith("review-")) return "Weekly review";
+  if (id.startsWith("review-")) return "Weekly review & check-in";
+  if (id.startsWith("re-")) return "Reinforce: " + reMod(id).t;
   return "Practice day";
 }
-function dayTrack(i) { const m = MOD[S.plan[i]]; return m ? m.tr : null; }
+function dayTrack(i) { const id = S.plan[i]; const m = MOD[id] || (id.startsWith("re-") ? reMod(id) : null); return m ? m.tr : null; }
 
 function dayItems(i) {
   const id = S.plan[i];
@@ -100,8 +116,16 @@ function dayItems(i) {
     if (m.learn.length) items.push({k: "learn", lab: "Learn", learn: m.learn});
     items.push({k: "drill", lab: "Build", txt: m.dr});
     (hours <= 1 ? m.lc.slice(0, 1) : m.lc).forEach(p => items.push({k: "lc" + p[0], lab: "Solve", lc: p}));
+  } else if (id.startsWith("re-")) {
+    const rm = reMod(id);
+    items.push({k: "rev", lab: "Revise", txt: "You missed a question on this in your weekly check. Read the notes slowly and say each one out loud.", notes: rm.n});
+    if (rm.learn.length) items.push({k: "learn", lab: "Re-learn", learn: rm.learn});
+    items.push({k: "drill", lab: "Build", txt: "Redo this drill from scratch without your old code: " + rm.dr});
+    rm.lc.slice(0, 1).forEach(p => items.push({k: "lc" + p[0], lab: "Re-solve", lc: p}));
+    items.push({k: "check", lab: "Check in", check: "m-" + rm.id, txt: "Answer the 2 questions on this topic again."});
   } else if (id.startsWith("review-")) {
     const wk = weekModules(i);
+    items.push({k: "check", lab: "Check in", check: "w-" + weekNum(id), txt: "Take this week's check: " + wk.filter(m => QBANK[m.id]).length * 2 + " quick questions. Your next week adapts to the result."});
     items.push({k: "rev", lab: "Revise", txt: "Read this week's notes and say each one out loud.", week: wk});
     items.push({k: "redo", lab: "Build", txt: "Redo one drill from this week from memory, without looking at your old code."});
     items.push({k: "explain", lab: "Explain", txt: "Explain 3 of this week's topics out loud as if in an interview, 2 minutes each: " + wk.slice(0, 3).map(x => x.t).join(", ") + "."});
@@ -138,6 +162,7 @@ function itemHTML(i, it, prefix) {
   let body = "";
   if (it.learn) body = `<ul>${it.learn.map(l => `<li>${resLink(l[0], l[1])}</li>`).join("")}</ul>`;
   else if (it.lc) body = `<div class="txt">${lcLink(it.lc)}</div>`;
+  else if (it.check) { const c = S.checks[it.check]; body = `<div class="txt">${esc(it.txt)}</div><div style="margin-top:8px"><a class="btn ${c ? "ghost" : "acc"} sm" href="#/check/${esc(it.check)}">${c ? `Score ${c.score}/${c.total} · see results` : "Start check-in"}</a></div>`; }
   else body = `<div class="txt">${esc(it.txt)}</div>`;
   if (it.notes) body += `<details><summary>Revision notes</summary><ul>${it.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
   if (it.week) body += `<details><summary>This week's notes</summary>${it.week.map(m => `<p><b>${esc(m.t)}</b></p><ul>${m.n.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`).join("")}</details>`;
@@ -156,8 +181,8 @@ VIEWS.welcome = () => `
   <div class="row"><a class="btn acc" href="#/start">Take the 5-minute skill check</a> <a class="btn ghost" href="#/roadmap">Browse the roadmap</a></div>
 </div>
 <div class="grid3" style="margin-top:28px">
-  <div class="card"><h3>Skill check</h3><p class="mut small">14 C questions plus a quick self-rating. Skips what you already know.</p></div>
-  <div class="card"><h3>Daily plan</h3><p class="mut small">One topic, one resource, one build task, one problem. Unfinished items roll over.</p></div>
+  <div class="card"><h3>Skill check, then a daily plan</h3><p class="mut small">14 C questions and a self-rating decide where you start. Each day: one topic, one resource, one build task, one problem.</p></div>
+  <div class="card"><h3>Weekly check-ins</h3><p class="mut small">Every 7th day, a short quiz on that week's topics. Miss one and your next week adds a day to fix it.</p></div>
   <div class="card"><h3>Companies &amp; outreach</h3><p class="mut small">Who hires firmware engineers, and how to reach people there.</p></div>
 </div>`;
 
@@ -212,7 +237,7 @@ VIEWS.results = () => {
   return `<h1>Your plan is ready</h1>
   <p class="lead">C skill check: <b>${p.c.score}/${QUIZ.length}</b>. ${weak.length ? "Focus areas in C: " + weak.join(", ") + "." : "No gaps in the C basics, nice."}</p>
   <div class="levels">${tracks.map(t => `<div class="card">${chip(t)}<div style="margin-top:6px"><b>${esc(levelName(t))}</b></div></div>`).join("")}</div>
-  <div class="card acc" style="margin-top:16px"><b>${S.plan.length} days</b>, starting ${fmt(p.start)}: ${nMods} topics${skipped ? `, ${skipped} basics skipped because you know them` : ""}, plus weekly reviews. You can add skipped topics back from the roadmap.</div>
+  <div class="card acc" style="margin-top:16px"><b>${S.plan.length} days</b>, starting ${fmt(p.start)}: ${nMods} topics${skipped ? `, ${skipped} basics skipped because you know them` : ""}, plus weekly reviews. Every 7th day has a check-in on that week's topics, and your plan adapts to what you miss. Track it under <a href="#/progress">Progress</a>.</div>
   <h2>Start with these</h2>
   ${[...new Set(S.plan.filter(id => MOD[id]).slice(0, 6).flatMap(id => MOD[id].learn.map(l => l[0])))].slice(0, 4).map(r => `<div class="card">${resLink(r, RES[r].by)}</div>`).join("")}
   <div class="row"><a class="btn acc" href="#/today">Go to today</a></div>`;
@@ -362,6 +387,101 @@ VIEWS.about = () => `<h1>Why Byte Club exists</h1>
   <p class="mut small" style="margin-bottom:0">The first rule of Byte Club: you always talk about volatile. Everything is saved in your browser; there are no accounts.</p></div>
   ${S.profile ? "" : `<a class="btn acc" href="#/start">Take the skill check</a>`}`;
 
+/* ---------- weekly check-in ---------- */
+function checkModules(key) {
+  if (key.startsWith("m-")) return [MOD[key.slice(2)]].filter(Boolean);
+  if (key.startsWith("w-")) { const i = S.plan.indexOf("review-" + key.slice(2)); return i >= 0 ? weekModules(i) : []; }
+  if (key === "now") { const ti = Math.min(todayIdx(), S.plan.length - 1); const out = []; for (let j = ti; j >= 0 && out.length < 6; j--) if (MOD[S.plan[j]]) out.unshift(MOD[S.plan[j]]); return out; }
+  return [];
+}
+function checkQuestions(key) { return checkModules(key).filter(m => QBANK[m.id]).flatMap(m => QBANK[m.id].map((q, j) => ({mod: m.id, qid: m.id + ":" + j, q: q[0], o: q[1], a: q[2], ex: q[3]}))); }
+let CK = null;
+VIEWS.check = (key) => {
+  key = key || "now";
+  const qs = checkQuestions(key);
+  const title = key.startsWith("w-") ? "Week " + key.slice(2) + " check-in" : key.startsWith("m-") ? "Re-check: " + (MOD[key.slice(2)] || {}).t : "Check what you've covered";
+  if (!qs.length) return `<h1>${esc(title)}</h1><p class="lead">Nothing to check yet. Finish a few topic days first.</p><a class="btn" href="#/today">Back to today</a>`;
+  const res = S.checks[key];
+  if (res && !(CK && CK.key === key)) {
+    const byMod = {};
+    qs.forEach(q => { byMod[q.mod] = byMod[q.mod] || [0, 0]; byMod[q.mod][1]++; if (res.answers[q.qid] === q.a) byMod[q.mod][0]++; });
+    return `<div class="step">${fmt(res.date)}</div><h1>${esc(title)}: ${res.score}/${res.total}</h1>
+    ${res.msg ? `<div class="card acc">${res.msg}</div>` : ""}
+    <div class="card"><h3>By topic</h3>${Object.entries(byMod).map(([m, v]) => `<div class="mod"><div class="t"><b>${esc(MOD[m].t)}</b></div><span class="chip" style="${v[0] === v[1] ? "background:var(--accbg);color:var(--acc)" : "background:#fdecef;color:var(--bad)"}">${v[0]}/${v[1]}</span></div>`).join("")}</div>
+    <h2>Answers</h2>${qs.map((q, n) => { const a = res.answers[q.qid]; const ok = a === q.a; return `<div class="card"><b>${n + 1}. ${esc(q.q)}</b><p class="small" style="margin:6px 0 0">${ok ? "✓ " : `✗ You said: ${esc(q.o[a] != null ? q.o[a] : "skipped")}. `}Answer: <b>${esc(q.o[q.a])}</b>. ${esc(q.ex)}</p></div>`; }).join("")}
+    <div class="row"><a class="btn" href="#/today">Back to today</a><button class="btn ghost" data-act="retake-check" data-key="${esc(key)}">Retake</button><a class="btn ghost" href="#/progress">Where you stand</a></div>`;
+  }
+  if (!CK || CK.key !== key) CK = {key, ans: {}};
+  const answered = Object.keys(CK.ans).length;
+  return `<h1>${esc(title)}</h1><p class="lead">${qs.length} questions on ${esc(checkModules(key).map(m => m.t).join(", "))}. No notes. Topics you miss get a reinforcement day in your plan.</p>
+  ${qs.map((q, n) => `<div class="card"><b>${n + 1}. ${esc(q.q)}</b>${q.o.map((o, j) => `<button class="opt ${CK.ans[q.qid] === j ? "sel" : ""}" data-act="ck" data-q="${esc(q.qid)}" data-v="${j}">${esc(o)}</button>`).join("")}</div>`).join("")}
+  <div class="row"><button class="btn acc" data-act="ck-submit" data-key="${esc(key)}" ${answered < qs.length ? "disabled" : ""}>Submit (${answered}/${qs.length})</button><button class="btn ghost" data-act="ck-submit" data-key="${esc(key)}" data-force="1">Submit, skip the rest</button></div>`;
+};
+function submitCheck(key) {
+  const qs = checkQuestions(key);
+  const answers = Object.assign({}, CK.ans);
+  const score = qs.filter(q => answers[q.qid] === q.a).length;
+  const missed = {};
+  qs.forEach(q => { if (answers[q.qid] !== q.a) missed[q.mod] = (missed[q.mod] || 0) + 1; });
+  // worst topics first; at most 3 extra days a week, the rest stay flagged on the progress page
+  const weak = Object.keys(missed).sort((a, b) => missed[b] - missed[a]);
+  const first = !S.checks[key];
+  let msg = "";
+  if (key.startsWith("w-") && first) {
+    const added = [];
+    let extended = 0;
+    weak.slice(0, 3).forEach(m => {
+      const r = {id: "re-" + key.slice(2) + "~" + m, mod: m, after: "review-" + key.slice(2)};
+      if (S.reinforce.some(x => x.id === r.id)) return;
+      S.reinforce.push(r);
+      if (!insertReinforce(r)) extended++;
+      added.push(MOD[m].t);
+    });
+    if (added.length) msg = `<b>Your plan was updated.</b> Added ${added.length} reinforcement day${added.length > 1 ? "s" : ""} next: ${esc(added.join(", "))}.${extended ? ` Your plan is now ${extended} day${extended > 1 ? "s" : ""} longer.` : " Your end date stays the same."}${weak.length > 3 ? ` ${weak.length - 3} more topic${weak.length - 3 > 1 ? "s are" : " is"} flagged under <a href="#/progress">Progress</a> so you can re-check ${weak.length - 3 > 1 ? "them" : "it"} later.` : ""}`;
+    else msg = "<b>Strong week.</b> No gaps found, so your plan continues as is.";
+  } else if (key.startsWith("m-")) {
+    msg = weak.length ? "Still shaky. Re-read the notes tomorrow and try the drill again; this topic is flagged on your progress page." : "<b>Fixed.</b> This topic is no longer flagged.";
+  }
+  S.checks[key] = {date: todayStr(), score, total: qs.length, answers, weak, msg};
+  S.plan.forEach((id, i) => dayItems(i).forEach(it => { if (it.check === key) S.done[ikey(i, it.k)] = todayStr(); }));
+  CK = null; save();
+}
+
+/* ---------- where you stand ---------- */
+function mastery() {
+  // latest result per module across all checks
+  const last = {};
+  Object.entries(S.checks).sort((a, b) => a[1].date < b[1].date ? -1 : 1).forEach(([key, c]) => {
+    checkQuestions(key).forEach(q => { last[q.mod] = last[q.mod] || {}; last[q.mod][q.qid] = c.answers[q.qid] === q.a; });
+  });
+  const byMod = {};
+  Object.entries(last).forEach(([m, qs]) => { const v = Object.values(qs); byMod[m] = [v.filter(Boolean).length, v.length]; });
+  return byMod;
+}
+VIEWS.progress = () => {
+  const bm = mastery();
+  const tracks = roleTracks().filter(t => t !== "intv");
+  const weekChecks = Object.entries(S.checks).filter(([k]) => k.startsWith("w-")).sort((a, b) => parseInt(a[0].slice(2)) - parseInt(b[0].slice(2)));
+  const weak = Object.entries(bm).filter(([, v]) => v[0] < v[1]).map(([m]) => m);
+  const ti = todayIdx();
+  const rows = tracks.map(t => {
+    const mods = MODULES.filter(m => m.tr === t && bm[m.id]);
+    const c = mods.reduce((s, m) => s + bm[m.id][0], 0), n = mods.reduce((s, m) => s + bm[m.id][1], 0);
+    const inPlan = S.plan.filter(id => MOD[id] && MOD[id].tr === t);
+    const doneDays = inPlan.filter(id => { const i = S.plan.indexOf(id); return i < ti; }).length;
+    return `<div class="mod"><div class="t">${chip(t)}<br><span class="small mut">started as: ${esc(levelName(t))} · ${doneDays}/${inPlan.length} topic days passed</span>
+      <div class="bar" style="margin-top:8px"><i style="width:${n ? 100 * c / n : 0}%;${n && c / n < 0.6 ? "background:var(--warn)" : ""}"></i></div></div>
+      <b style="font-family:var(--mono);width:70px;text-align:right">${n ? Math.round(100 * c / n) + "%" : "–"}</b></div>`;
+  }).join("");
+  return `<h1>Where you stand</h1>
+  <p class="lead">Built from your skill check and every weekly check-in since. Each review day has a check-in; topics you miss get a reinforcement day in the following week.</p>
+  <div class="card"><h3>By area</h3><p class="small mut" style="margin:0 0 4px">Percent correct on your latest answer to each checked question.</p>${rows}</div>
+  <div class="card"><h3>Topics to work on</h3>${weak.length ? weak.map(m => `<div class="mod"><div class="t"><b>${esc(MOD[m].t)}</b> <span class="small mut">${bm[m][0]}/${bm[m][1]} correct</span></div><a class="btn ghost sm" href="#/check/m-${m}">Re-check</a></div>`).join("") : `<p class="mut small" style="margin:0">Nothing flagged yet. Gaps from your check-ins show up here.</p>`}</div>
+  <div class="card"><h3>Weekly check-ins</h3>${weekChecks.length ? weekChecks.map(([k, c]) => `<div class="mod"><div class="t"><a href="#/check/${k}"><b>Week ${k.slice(2)}</b></a> <span class="small mut">${fmt(c.date)}</span></div><span class="chip">${c.score}/${c.total}</span></div>`).join("") : `<p class="mut small" style="margin:0">Your first check-in is on day 7.</p>`}
+  <div class="row" style="margin-top:12px"><a class="btn ghost sm" href="#/check/now">Quick check on recent topics</a></div></div>
+  <div class="card"><h3>Starting point</h3><p class="small mut" style="margin:0">C skill check: ${S.profile.c.score}/${QUIZ.length}. <a href="#/settings">Retake it</a> any time; the plan re-levels and keeps your progress.</p></div>`;
+};
+
 VIEWS.settings = () => {
   const p = S.profile;
   return `<h1>Settings</h1>
@@ -380,12 +500,12 @@ VIEWS.settings = () => {
 };
 
 /* ---------- router ---------- */
-const NAV = [["today","Today"],["plan","Plan"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"],["settings","Settings"]];
+const NAV = [["today","Today"],["plan","Plan"],["progress","Progress"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"],["settings","Settings"]];
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
   let [view, arg] = h.split("/");
   if (!view) view = S.profile ? "today" : "welcome";
-  const needsProfile = ["today","day","plan","settings","results"];
+  const needsProfile = ["today","day","plan","settings","results","progress","check"];
   if (!S.profile && needsProfile.includes(view)) view = "welcome";
   if (!VIEWS[view]) view = S.profile ? "today" : "welcome";
   const navItems = S.profile ? NAV : [["welcome","Home"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"]];
@@ -410,7 +530,7 @@ document.addEventListener("click", e => {
   else if (a === "qnext") { if (OB.qi < QUIZ.length - 1) OB.qi++; else OB.step++; route(); }
   else if (a === "rate") { OB.rate[el.dataset.k] = parseInt(el.dataset.v, 10); rerender(); }
   else if (a === "finish") {
-    const keep = S.profile ? {done: S.done, notes: S.notes, custom: S.custom, stars: S.stars, added: S.added, removed: S.removed} : {};
+    const keep = S.profile ? {done: S.done, notes: S.notes, custom: S.custom, stars: S.stars, added: S.added, removed: S.removed, checks: S.checks, reinforce: S.reinforce} : {};
     S = Object.assign(fresh(), keep);
     S.profile = {role: OB.role, weeks: OB.weeks, hours: OB.hours, start: OB.start, c: cResult(OB.ans), rate: Object.assign({}, OB.rate)};
     buildPlan(); save(); OB = null; location.hash = "#/results";
@@ -446,6 +566,9 @@ document.addEventListener("click", e => {
     const at = Math.max(0, Math.min(S.plan.length, todayIdx() + 1));
     S.plan.splice(at, 0, id); save(); toast("Added after today"); rerender();
   }
+  else if (a === "ck") { CK.ans[el.dataset.q] = parseInt(el.dataset.v, 10); rerender(); }
+  else if (a === "ck-submit") { submitCheck(el.dataset.key); window.scrollTo(0, 0); route(); }
+  else if (a === "retake-check") { CK = {key: el.dataset.key, ans: {}}; window.scrollTo(0, 0); route(); }
   else if (a === "cofilter") { coFilter = el.dataset.v; rerender(); }
   else if (a === "star") { const n = el.dataset.v; if (S.stars[n]) delete S.stars[n]; else S.stars[n] = 1; save(); rerender(); }
   else if (a === "copy") { const t = TEMPLATES[parseInt(el.dataset.j, 10)].body; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Copied"), () => toast("Select the text to copy")); }
@@ -472,7 +595,7 @@ document.addEventListener("change", e => {
   } else if (el.dataset.act === "set") {
     const k = el.dataset.k; OB[k] = k === "start" ? el.value : parseInt(el.value, 10);
   } else if (el.id === "imp" && el.files[0]) {
-    el.files[0].text().then(t => { const d = JSON.parse(t); if (d && d.v === 1) { S = d; save(); toast("Imported"); location.hash = "#/today"; route(); } else toast("Not a Byte Club backup"); }).catch(() => toast("Could not read file"));
+    el.files[0].text().then(t => { const d = JSON.parse(t); if (d && d.v === 1) { S = Object.assign(fresh(), d); save(); toast("Imported"); location.hash = "#/today"; route(); } else toast("Not a Byte Club backup"); }).catch(() => toast("Could not read file"));
   }
 });
 document.addEventListener("input", e => {
