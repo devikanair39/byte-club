@@ -181,13 +181,23 @@ const VIEWS = {};
 VIEWS.welcome = () => `
 <div class="hero">
   <h1>Interview prep for embedded &amp; firmware engineers.</h1>
+  <p class="byline">by <a href="#/about">${esc(AUTHOR.name)}</a></p>
   <p class="lead">Most prep is built for software roles: LeetCode, web-scale system design. Firmware interviews ask about bits, pointers, interrupts, RTOS and reading a datasheet. Byte Club checks where your C stands, then builds a day-by-day plan for that path.</p>
   <div class="row"><a class="btn acc" href="#/start">Take the 5-minute skill check</a> <a class="btn ghost" href="#/roadmap">Browse the roadmap</a></div>
 </div>
 <div class="grid3 feats">
-  <div><span class="fn">01</span><h3>Skill check, then a daily plan</h3><p class="mut small">14 C questions and a self-rating decide where you start. Each day: one topic, one resource, one build task, one problem.</p></div>
-  <div><span class="fn">02</span><h3>Weekly check-ins</h3><p class="mut small">Every 7th day, a short quiz on that week's topics. Miss one and your next week adds a day to fix it.</p></div>
-  <div><span class="fn">03</span><h3>Companies &amp; outreach</h3><p class="mut small">Who hires firmware engineers, and how to reach people there.</p></div>
+  <details class="feat"><summary><span class="fn">01</span><h3>Skill check, then a daily plan</h3><p class="mut small">Find where you stand, then follow a plan built around it.</p><span class="more">What you get</span></summary>
+    <p class="small">Answer 14 C questions (pointers, bits, volatile, memory layout) and rate yourself on architecture, OS, embedded, RTOS and C++. The plan skips basics you already know and fits the rest into the weeks you have.</p>
+    <p class="small">Each day: read or watch one thing, build something small in C, solve one or two LeetCode problems, and revise yesterday. Anything you don't finish rolls over to tomorrow.</p>
+    <a class="small" href="#/start">Take the skill check →</a></details>
+  <details class="feat"><summary><span class="fn">02</span><h3>Weekly check-ins</h3><p class="mut small">The plan keeps adjusting to what you actually know.</p><span class="more">How it works</span></summary>
+    <p class="small">Day 7 of every week is a review with 2 questions on each topic you studied. Every wrong answer shows the right one and why.</p>
+    <p class="small">Topics you miss come back as reinforcement days the next week (up to 3), and the Progress page shows where you stand in each area. Need bigger changes, like a light exam week? Ask any AI and apply its edits.</p>
+    <a class="small" href="#/roadmap">See what's covered →</a></details>
+  <details class="feat"><summary><span class="fn">03</span><h3>Companies &amp; outreach</h3><p class="mut small">Who hires firmware engineers, and how to reach people there.</p><span class="more">What's inside</span></summary>
+    <p class="small">About 70 companies across chips and GPUs, memory and storage, microcontrollers, consumer devices, automotive, aerospace, medical and data center, each with links to their firmware jobs and firmware engineers.</p>
+    <p class="small">Plus ready-to-edit messages for a coffee chat, a referral ask and a recruiter follow-up, and communities worth following.</p>
+    <a class="small" href="#/companies">Browse companies →</a></details>
 </div>`;
 
 /* onboarding */
@@ -327,7 +337,7 @@ VIEWS.roadmap = () => {
   const inPlan = has ? new Set(S.plan) : new Set();
   const trackList = Object.keys(TRACKS);
   return `<h1>The embedded roadmap</h1>
-  <p class="lead">What firmware interviews actually cover, by area. <span class="chip">L0</span> fundamentals, <span class="chip">L1</span> core, <span class="chip">L2</span> advanced.${has ? " Topics you skipped can be added back to your plan." : ""}</p>
+  <p class="lead">What firmware interviews actually cover, by area. Tap a topic to see what you'll learn, build and practice. <span class="chip">L0</span> fundamentals, <span class="chip">L1</span> core, <span class="chip">L2</span> advanced.${has ? " Topics you skipped can be added back to your plan." : ""}</p>
   ${trackList.map(tr => {
     const mods = MODULES.filter(m => m.tr === tr);
     if (!mods.length) return "";
@@ -340,7 +350,14 @@ VIEWS.roadmap = () => {
         if (idx >= 0) { const [d, n] = dayProgress(idx); status = d === n ? `<span class="chip" style="background:var(--accbg);color:var(--acc)">done</span>` : `<a class="chip" href="#/day/${idx}">day ${idx + 1}</a>`; }
         else status = `<button class="btn ghost sm" data-act="addmod" data-id="${m.id}">Add to plan</button>`;
       }
-      return `<div class="mod"><div class="t"><b>${esc(m.t)}</b> <span class="lv">L${m.lv}</span><div class="mut small">${esc(m.why)}</div></div>${status}</div>`;
+      return `<details class="topic"><summary class="mod"><div class="t"><b>${esc(m.t)}</b> <span class="lv">L${m.lv}</span><div class="mut small">${esc(m.why)}</div></div>${status}<span class="chev">▾</span></summary>
+        <div class="expect">
+          ${m.learn.length ? `<p class="lab2">Learn from</p><ul>${m.learn.map(l => `<li>${resLink(l[0], l[1])}</li>`).join("")}</ul>` : ""}
+          <p class="lab2">Build</p><p class="small">${esc(m.dr)}</p>
+          ${m.lc.length ? `<p class="lab2">Practice</p><p class="small">${m.lc.map(lcLink).join(" · ")}</p>` : ""}
+          <p class="lab2">Key ideas</p><ul class="small">${m.n.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+          ${QBANK[m.id] ? `<p class="small mut">Checked with ${QBANK[m.id].length} questions in your weekly check-in.</p>` : ""}
+        </div></details>`;
     }).join("")}</div>`;
   }).join("")}`;
 };
@@ -389,6 +406,7 @@ VIEWS.about = () => `<h1>Why Byte Club exists</h1>
   <div class="card"><p>Embedded and firmware roles usually get lumped in with software engineering. So people prep the generic way: hundreds of LeetCode problems and web-scale system design.</p>
   <p>Firmware interviews look different. Expect questions like: what does volatile do, compare UART, SPI and I2C, what happens from reset to main(), write a ring buffer an ISR can use, why would you avoid malloc, explain priority inversion. Plus a deep dive into something you built.</p>
   <p>Byte Club is a free plan for that path: a quick skill check, a daily plan with the best free resources, a roadmap of what to know, and a list of who hires.</p>
+  <p>I'm ${esc(AUTHOR.name)}: ${esc(AUTHOR.title.replace(" · ", ", now an "))}. I built this while prepping for firmware roles myself.</p>
   <p class="mut small" style="margin-bottom:0">The first rule of Byte Club: you always talk about volatile. Everything is saved in your browser; there are no accounts.</p></div>
   ${S.profile ? "" : `<a class="btn acc" href="#/start">Take the skill check</a>`}`;
 
@@ -613,6 +631,8 @@ function route() {
   const active = view === "day" ? "today" : view;
   $("#nav").innerHTML = navItems.map(([k, l]) => `<a href="#/${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("");
   $("#app").innerHTML = VIEWS[view](arg);
+  $("#foot").innerHTML = `<div class="stamp"><b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>
+    <span class="links">${AUTHOR.links.filter(l => l[1]).map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join("")}<a href="https://github.com/devikanair39/byte-club" target="_blank" rel="noopener">Source</a><a href="#/about">Why this exists</a></span></div>`;
   if (view !== route.last) window.scrollTo(0, 0);
   route.last = view;
 }
@@ -624,6 +644,7 @@ document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const a = el.dataset.act;
+  if (el.closest("summary") && el.tagName !== "SUMMARY") e.preventDefault();
   if (a === "check" || a === "note" || a === "set") return; // handled on change
   if (a === "role") { OB.role = el.dataset.v; rerender(); }
   else if (a === "next") { OB.step++; route(); }

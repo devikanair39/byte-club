@@ -1,3 +1,10 @@
+/* Who made this. Leave a link empty to hide it. */
+const AUTHOR = {
+  name: "Devika Nair",
+  title: "Ex-firmware engineer at SanDisk · MS ECE student, University of Washington",
+  links: [["GitHub", "https://github.com/devikanair39"], ["LinkedIn", ""], ["X", ""]]
+};
+
 /* Topics, resources, quiz and companies.
    Edit this file to change the content. */
 
