@@ -184,10 +184,10 @@ VIEWS.welcome = () => `
   <p class="lead">Most prep is built for software roles: LeetCode, web-scale system design. Firmware interviews ask about bits, pointers, interrupts, RTOS and reading a datasheet. Byte Club checks where your C stands, then builds a day-by-day plan for that path.</p>
   <div class="row"><a class="btn acc" href="#/start">Take the 5-minute skill check</a> <a class="btn ghost" href="#/roadmap">Browse the roadmap</a></div>
 </div>
-<div class="grid3" style="margin-top:28px">
-  <div class="card"><h3>Skill check, then a daily plan</h3><p class="mut small">14 C questions and a self-rating decide where you start. Each day: one topic, one resource, one build task, one problem.</p></div>
-  <div class="card"><h3>Weekly check-ins</h3><p class="mut small">Every 7th day, a short quiz on that week's topics. Miss one and your next week adds a day to fix it.</p></div>
-  <div class="card"><h3>Companies &amp; outreach</h3><p class="mut small">Who hires firmware engineers, and how to reach people there.</p></div>
+<div class="grid3 feats">
+  <div><span class="fn">01</span><h3>Skill check, then a daily plan</h3><p class="mut small">14 C questions and a self-rating decide where you start. Each day: one topic, one resource, one build task, one problem.</p></div>
+  <div><span class="fn">02</span><h3>Weekly check-ins</h3><p class="mut small">Every 7th day, a short quiz on that week's topics. Miss one and your next week adds a day to fix it.</p></div>
+  <div><span class="fn">03</span><h3>Companies &amp; outreach</h3><p class="mut small">Who hires firmware engineers, and how to reach people there.</p></div>
 </div>`;
 
 /* onboarding */

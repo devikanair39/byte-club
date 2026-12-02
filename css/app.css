@@ -101,7 +101,7 @@ pre.q{font-family:var(--mono);font-size:14px;background:var(--soft);border-radiu
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 .levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .levels .card{margin:0;padding:12px 14px}
-.hero{padding:10px 0 6px}
+.hero{padding:34px 0 6px}
 .hero h1{font-size:38px}
 @media (max-width:680px){.hero h1{font-size:30px}}
 .pill-list{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -113,3 +113,8 @@ pre.q{font-family:var(--mono);font-size:14px;background:var(--soft);border-radiu
 .cu{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1d9b5;font-size:15px}
 .cu input{flex:none;margin-top:3px;width:18px;height:18px;accent-color:var(--acc)}
 .cu .mut{font-size:13px}
+
+.feats{margin:44px 0 64px;gap:28px}
+.feats>div{border-top:2px solid var(--ink);padding-top:14px}
+.feats .fn{display:block;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--acc);margin-bottom:6px}
+.feats p{margin:6px 0 0}
