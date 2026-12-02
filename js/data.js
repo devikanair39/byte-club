@@ -29,7 +29,8 @@ const RES = {
   cuda:      {t: "CUDA C++ Programming Guide", by: "NVIDIA", url: "https://docs.nvidia.com/cuda/cuda-c-programming-guide/", kind: "Docs", free: true},
   ldd3:      {t: "Linux Device Drivers, 3rd ed. (free PDF)", by: "Corbet, Rubini & Kroah-Hartman", url: "https://lwn.net/Kernel/LDD3/", kind: "Book", free: true},
   bootlin:   {t: "Bootlin training slides (embedded Linux, kernel drivers)", by: "Bootlin", url: "https://bootlin.com/docs/", kind: "Course", free: true},
-  leetcode:  {t: "LeetCode", by: "", url: "https://leetcode.com/problemset/", kind: "Practice", free: true}
+  leetcode:  {t: "LeetCode", by: "", url: "https://leetcode.com/problemset/", kind: "Practice", free: true},
+  embint:    {t: "EmbeddedInterview.com", by: "Brijesh Pratap Singh · 700+ embedded interview questions and C/C++ coding problems", url: "https://embeddedinterview.com/", kind: "Practice", free: true}
 };
 
 const TRACKS = {
