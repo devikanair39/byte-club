@@ -18,6 +18,8 @@ Every seventh day is a review with a short check-in on that week's topics. Whate
 
 You can move days around, add your own tasks, put skipped topics back, or push the whole plan back a day when life happens.
 
+For bigger changes ("I have exams next week", "more RTOS, less C++"), there's a "Change with AI" page. It writes a prompt with your plan and progress that you paste into Claude, ChatGPT or whatever you use. You paste the reply back, see a preview of every change, and apply it (or undo it). The site itself never calls an AI, so it stays free.
+
 There's also a roadmap of the topics firmware interviews cover, the resources I'd use (most are free), a list of companies that hire firmware engineers, and a few message templates for reaching out to people.
 
 Everything is saved in your browser. No accounts. You can export your progress from Settings if you switch devices.

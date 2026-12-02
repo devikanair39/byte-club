@@ -17,8 +17,8 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { mem = S; }
 }
 let S = load() || fresh();
-function fresh() { return {v:1, profile:null, plan:[], done:{}, notes:{}, custom:{}, added:[], removed:[], stars:{}, checks:{}, reinforce:[]}; }
-S.checks = S.checks || {}; S.reinforce = S.reinforce || [];
+function fresh() { return {v:1, profile:null, plan:[], done:{}, notes:{}, custom:{}, added:[], removed:[], stars:{}, checks:{}, reinforce:[], customDays:{}}; }
+S.checks = S.checks || {}; S.reinforce = S.reinforce || []; S.customDays = S.customDays || {};
 
 /* ---------- dates ---------- */
 const DAY = 86400000;
@@ -76,6 +76,7 @@ function buildPlan() {
   picked.forEach((id, i) => { plan.push(id); if ((i + 1) % 6 === 0) plan.push("review-" + (w++)); });
   S.plan = plan;
   S.reinforce.forEach(r => insertReinforce(r));
+  Object.entries(S.customDays).forEach(([id, d]) => { if (!S.plan.includes(id)) S.plan.splice(Math.min(d.at, S.plan.length), 0, id); });
 }
 function insertReinforce(r) {
   if (S.plan.includes(r.id)) return;
@@ -101,6 +102,7 @@ function dayTitle(i) {
   if (MOD[id]) return MOD[id].t;
   if (id.startsWith("review-")) return "Weekly review & check-in";
   if (id.startsWith("re-")) return "Reinforce: " + reMod(id).t;
+  if (id.startsWith("cd-")) return (S.customDays[id] || {}).t || "Your day";
   return "Practice day";
 }
 function dayTrack(i) { const id = S.plan[i]; const m = MOD[id] || (id.startsWith("re-") ? reMod(id) : null); return m ? m.tr : null; }
@@ -116,6 +118,8 @@ function dayItems(i) {
     if (m.learn.length) items.push({k: "learn", lab: "Learn", learn: m.learn});
     items.push({k: "drill", lab: "Build", txt: m.dr});
     (hours <= 1 ? m.lc.slice(0, 1) : m.lc).forEach(p => items.push({k: "lc" + p[0], lab: "Solve", lc: p}));
+  } else if (id.startsWith("cd-")) {
+    // custom day: only its own tasks
   } else if (id.startsWith("re-")) {
     const rm = reMod(id);
     items.push({k: "rev", lab: "Revise", txt: "You missed a question on this in your weekly check. Read the notes slowly and say each one out loud.", notes: rm.n});
@@ -286,7 +290,7 @@ VIEWS.today = (arg) => {
   </div>
   ${m ? `<div class="card"><details><summary>Revision notes for this topic</summary><ul>${m.n.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>` : ""}
   <div class="card"><b>Your notes</b><textarea data-act="note" data-id="${esc(id)}" placeholder="What clicked, what didn't, questions to look up...">${esc(S.notes[id] || "")}</textarea></div>
-  ${isToday ? `<div class="row"><button class="btn ghost sm" data-act="push">Need a break? Push the plan back a day</button></div>` : ""}`;
+  ${isToday ? `<div class="row"><button class="btn ghost sm" data-act="push">Need a break? Push the plan back a day</button><a class="btn ghost sm" href="#/ai">Change the plan with AI</a></div>` : ""}`;
 };
 VIEWS.day = VIEWS.today;
 
@@ -300,7 +304,8 @@ function streak() {
 
 VIEWS.plan = () => {
   const ti = todayIdx();
-  let html = `<h1>Your plan</h1><p class="lead">${S.plan.length} days from ${fmt(S.profile.start)}. Reorder or remove days; tap a day to open it.</p>`;
+  let html = `<h1>Your plan</h1><p class="lead">${S.plan.length} days from ${fmt(S.profile.start)}. Reorder or remove days; tap a day to open it.</p>
+  <div class="card acc row" style="justify-content:space-between"><div><b>Want bigger changes?</b><div class="small mut">Tell an AI what you need (exams, a weak area, a new focus) and apply its changes here.</div></div><a class="btn acc" href="#/ai">Change with AI</a></div>`;
   let wk = [];
   const flush = (n) => { html += `<div class="card"><h3>Week ${n}</h3>${wk.join("")}</div>`; wk = []; };
   let w = 1;
@@ -482,6 +487,102 @@ VIEWS.progress = () => {
   <div class="card"><h3>Starting point</h3><p class="small mut" style="margin:0">C skill check: ${S.profile.c.score}/${QUIZ.length}. <a href="#/settings">Retake it</a> any time; the plan re-levels and keeps your progress.</p></div>`;
 };
 
+/* ---------- change the plan with any AI ---------- */
+let AI = {wish: "", reply: "", preview: null, err: ""};
+let undoSnap = null;
+function aiPrompt() {
+  const p = S.profile, ti = todayIdx(), bm = mastery();
+  const lines = S.plan.map((id, i) => { const [d, n] = dayProgress(i); const kind = MOD[id] ? "topic:" + id : id.startsWith("review-") ? "review" : id.startsWith("re-") ? "reinforce" : id.startsWith("cd-") ? "custom" : "practice";
+    const cu = (S.custom[id] || []).map(c => c.t); return `${dayDate(i)} | ${kind} | ${dayTitle(i)} | ${d}/${n} done${i === ti ? " | TODAY" : ""}${cu.length ? " | my tasks: " + cu.join("; ") : ""}`; });
+  const notIn = MODULES.filter(m => !S.plan.includes(m.id)).map(m => `${m.id} (${TRACKS[m.tr].name}, L${m.lv}): ${m.t}`);
+  const weak = Object.entries(bm).filter(([, v]) => v[0] < v[1]).map(([m, v]) => `${m} (${v[0]}/${v[1]})`);
+  return `You are helping me adjust my embedded/firmware interview prep plan in the Byte Club app.
+
+About me: target role "${ROLES[p.role].name}", ${p.hours} h/day, C skill check ${p.c.score}/${QUIZ.length}. Today is ${todayStr()}.
+Weak topics from my check-ins: ${weak.length ? weak.join(", ") : "none yet"}.
+
+My plan (date | kind | title | progress):
+${lines.join("\n")}
+
+Topics in the curriculum that are NOT in my plan (id: title):
+${notIn.length ? notIn.join("\n") : "(none)"}
+
+What I want: ${AI.wish.trim() || "[describe the change you want]"}
+
+Reply with a short explanation, then ONE json code block in exactly this format. Use only these operations, real dates from my plan, and topic ids from the lists above. Don't change past days.
+\`\`\`json
+{"changes": [
+  {"op": "add_task", "date": "YYYY-MM-DD", "text": "task to add to that day"},
+  {"op": "remove_task", "date": "YYYY-MM-DD", "text": "text of one of my tasks"},
+  {"op": "add_topic", "topic": "topic-id", "date": "YYYY-MM-DD"},
+  {"op": "add_day", "date": "YYYY-MM-DD", "title": "day title", "tasks": ["task 1", "task 2"]},
+  {"op": "remove_day", "date": "YYYY-MM-DD"},
+  {"op": "move_day", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
+  {"op": "push", "days": 2},
+  {"op": "set", "hours": 2, "weeks": 8},
+  {"op": "note", "date": "YYYY-MM-DD", "text": "note for that day"}
+]}
+\`\`\``;
+}
+function parseAI(txt) {
+  const m = txt.match(/```(?:json)?\s*([\s\S]*?)```/) || txt.match(/(\{[\s\S]*\})/);
+  if (!m) throw new Error("Couldn't find a JSON block in the reply.");
+  const d = JSON.parse(m[1]);
+  if (!d || !Array.isArray(d.changes)) throw new Error("The JSON needs a \"changes\" list.");
+  return d.changes;
+}
+function idxOf(date) { if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return -1; return diffDays(S.profile.start, date); }
+function describe(c) {
+  const ti = todayIdx(), i = idxOf(c.date), inPlan = i >= 0 && i < S.plan.length;
+  const past = c.date && i < ti;
+  const bad = r => ({ok: false, txt: r});
+  switch (c.op) {
+    case "add_task": return !inPlan || !c.text ? bad("add_task needs a plan date and text") : past ? bad("can't change a past day") : {ok: true, txt: `Add task on ${fmt(c.date)} (${dayTitle(i)}): "${c.text}"`};
+    case "remove_task": { if (!inPlan) return bad("remove_task: date not in plan"); const t = (S.custom[S.plan[i]] || []).find(x => x.t.toLowerCase().includes(String(c.text || "").toLowerCase())); return t ? {ok: true, txt: `Remove your task "${t.t}" from ${fmt(c.date)}`} : bad(`no task matching "${c.text}" on ${c.date}`); }
+    case "add_topic": return !MOD[c.topic] ? bad(`unknown topic "${c.topic}"`) : S.plan.includes(c.topic) ? bad(`${MOD[c.topic].t} is already in the plan`) : {ok: true, txt: `Add topic "${MOD[c.topic].t}" on ${c.date && inPlan && !past ? fmt(c.date) : "the next day"}`};
+    case "add_day": return !c.title ? bad("add_day needs a title") : {ok: true, txt: `Add a day "${c.title}" on ${inPlan && !past ? fmt(c.date) : "the next day"}${(c.tasks || []).length ? " with " + c.tasks.length + " tasks" : ""}`};
+    case "remove_day": return !inPlan ? bad("remove_day: date not in plan") : past ? bad("can't remove a past day") : S.plan[i].startsWith("review-") ? bad("review days with check-ins can't be removed") : {ok: true, txt: `Remove ${fmt(c.date)}: ${dayTitle(i)}`};
+    case "move_day": { c.date = c.date || c.from; const i = idxOf(c.date), inPlan = i >= 0 && i < S.plan.length, past = i < ti; const j = idxOf(c.to); return !inPlan || j < 0 || j >= S.plan.length ? bad("move_day: dates not in plan") : past || j < ti ? bad("can't move into or out of the past") : {ok: true, txt: `Move "${dayTitle(i)}" from ${fmt(c.date || c.from)} to ${fmt(c.to)}`}; }
+    case "push": return !(c.days >= 1 && c.days <= 14) ? bad("push days must be 1–14") : {ok: true, txt: `Push the whole plan back ${c.days} day${c.days > 1 ? "s" : ""}`};
+    case "set": return !(c.hours || c.weeks) ? bad("set needs hours or weeks") : {ok: true, txt: `Change ${c.hours ? "hours/day to " + c.hours : ""}${c.hours && c.weeks ? " and " : ""}${c.weeks ? "weeks to " + c.weeks : ""} (rebuilds the plan)`};
+    case "note": return !inPlan ? bad("note: date not in plan") : {ok: true, txt: `Add a note to ${fmt(c.date)}: "${c.text}"`};
+    default: return bad(`unknown operation "${c.op}"`);
+  }
+}
+function applyChange(c) {
+  const ti = todayIdx(), next = Math.max(0, Math.min(S.plan.length, ti + 1));
+  let i = idxOf(c.date); const okDate = i >= ti && i < S.plan.length;
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  switch (c.op) {
+    case "add_task": (S.custom[S.plan[i]] = S.custom[S.plan[i]] || []).push({id: uid(), t: String(c.text)}); break;
+    case "remove_task": { const id = S.plan[i]; const t = (S.custom[id] || []).find(x => x.t.toLowerCase().includes(String(c.text).toLowerCase())); S.custom[id] = S.custom[id].filter(x => x !== t); break; }
+    case "add_topic": S.added.push(c.topic); S.removed = S.removed.filter(x => x !== c.topic); S.plan.splice(okDate ? i : next, 0, c.topic); break;
+    case "add_day": { const id = "cd-" + uid(), at = okDate ? i : next; S.customDays[id] = {t: String(c.title), at}; S.custom[id] = (c.tasks || []).map(t => ({id: uid(), t: String(t)})); S.plan.splice(at, 0, id); break; }
+    case "remove_day": { const id = S.plan[i]; S.plan.splice(i, 1); if (MOD[id]) { S.removed.push(id); S.added = S.added.filter(x => x !== id); } if (id.startsWith("re-")) S.reinforce = S.reinforce.filter(r => r.id !== id); if (id.startsWith("cd-")) delete S.customDays[id]; break; }
+    case "move_day": { i = idxOf(c.date || c.from); const j = idxOf(c.to); const [id] = S.plan.splice(i, 1); S.plan.splice(j, 0, id); if (S.customDays[id]) S.customDays[id].at = j; break; }
+    case "push": S.profile.start = addDays(S.profile.start, c.days); break;
+    case "set": if (c.hours) S.profile.hours = Math.max(1, Math.min(4, +c.hours)); if (c.weeks) S.profile.weeks = Math.max(2, Math.min(16, +c.weeks)); buildPlan(); break;
+    case "note": { const id = S.plan[i]; S.notes[id] = ((S.notes[id] || "") + (S.notes[id] ? "\n" : "") + c.text); break; }
+  }
+}
+VIEWS.ai = () => {
+  const pv = AI.preview;
+  return `<h1>Change your plan with AI</h1>
+  <p class="lead">Use Claude, ChatGPT or any AI you already have. Byte Club gives it your plan and progress; it sends back changes; you review them before anything happens. Nothing is sent anywhere by this site.</p>
+  <div class="card"><div class="step">Step 1</div><h3>What do you want to change?</h3>
+    <textarea id="ai-wish" placeholder="e.g. I have exams Dec 8–12, make those days light. Add more RTOS practice. I already know C++ well, drop it.">${esc(AI.wish)}</textarea></div>
+  <div class="card"><div class="step">Step 2</div><h3>Copy the prompt and paste it into your AI</h3>
+    <div class="row"><button class="btn acc" data-act="ai-copy">Copy prompt</button><a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a><a class="btn ghost" href="https://chatgpt.com" target="_blank" rel="noopener">Open ChatGPT</a></div>
+    <details style="margin-top:10px"><summary>See the prompt</summary><pre class="q" style="max-height:260px;overflow:auto">${esc(aiPrompt())}</pre></details></div>
+  <div class="card"><div class="step">Step 3</div><h3>Paste the AI's reply</h3>
+    <textarea id="ai-reply" style="min-height:140px" placeholder="Paste the whole reply here, including the json block.">${esc(AI.reply)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="ai-preview">Preview changes</button>${undoSnap ? `<button class="btn ghost" data-act="ai-undo">Undo last AI change</button>` : ""}</div>
+    ${AI.err ? `<p class="small" style="color:var(--bad)">${esc(AI.err)}</p>` : ""}
+    ${pv ? `<div style="margin-top:12px">${pv.map(d => `<div class="mod"><span>${d.ok ? "✓" : "✗"}</span><div class="t ${d.ok ? "" : "mut"}">${esc(d.txt)}</div></div>`).join("")}
+      <div class="row" style="margin-top:10px"><button class="btn acc" data-act="ai-apply" ${pv.some(d => d.ok) ? "" : "disabled"}>Apply ${pv.filter(d => d.ok).length} change${pv.filter(d => d.ok).length === 1 ? "" : "s"}</button>${pv.some(d => !d.ok) ? `<span class="small mut">Changes marked ✗ will be skipped.</span>` : ""}</div></div>` : ""}
+  </div>`;
+};
+
 VIEWS.settings = () => {
   const p = S.profile;
   return `<h1>Settings</h1>
@@ -505,7 +606,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "");
   let [view, arg] = h.split("/");
   if (!view) view = S.profile ? "today" : "welcome";
-  const needsProfile = ["today","day","plan","settings","results","progress","check"];
+  const needsProfile = ["today","day","plan","settings","results","progress","check","ai"];
   if (!S.profile && needsProfile.includes(view)) view = "welcome";
   if (!VIEWS[view]) view = S.profile ? "today" : "welcome";
   const navItems = S.profile ? NAV : [["welcome","Home"],["roadmap","Roadmap"],["resources","Resources"],["companies","Companies"],["network","Reach out"]];
@@ -530,7 +631,7 @@ document.addEventListener("click", e => {
   else if (a === "qnext") { if (OB.qi < QUIZ.length - 1) OB.qi++; else OB.step++; route(); }
   else if (a === "rate") { OB.rate[el.dataset.k] = parseInt(el.dataset.v, 10); rerender(); }
   else if (a === "finish") {
-    const keep = S.profile ? {done: S.done, notes: S.notes, custom: S.custom, stars: S.stars, added: S.added, removed: S.removed, checks: S.checks, reinforce: S.reinforce} : {};
+    const keep = S.profile ? {done: S.done, notes: S.notes, custom: S.custom, stars: S.stars, added: S.added, removed: S.removed, checks: S.checks, reinforce: S.reinforce, customDays: S.customDays} : {};
     S = Object.assign(fresh(), keep);
     S.profile = {role: OB.role, weeks: OB.weeks, hours: OB.hours, start: OB.start, c: cResult(OB.ans), rate: Object.assign({}, OB.rate)};
     buildPlan(); save(); OB = null; location.hash = "#/results";
@@ -569,6 +670,18 @@ document.addEventListener("click", e => {
   else if (a === "ck") { CK.ans[el.dataset.q] = parseInt(el.dataset.v, 10); rerender(); }
   else if (a === "ck-submit") { submitCheck(el.dataset.key); window.scrollTo(0, 0); route(); }
   else if (a === "retake-check") { CK = {key: el.dataset.key, ans: {}}; window.scrollTo(0, 0); route(); }
+  else if (a === "ai-copy") { const t = aiPrompt(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Prompt copied. Paste it into your AI."), () => toast("Open \"See the prompt\" and copy it")); }
+  else if (a === "ai-preview") { AI.err = ""; AI.preview = null; try { AI.preview = parseAI(AI.reply).map(c => Object.assign({c}, describe(c))); } catch (err) { AI.err = err.message; } rerender(); }
+  else if (a === "ai-apply") {
+    undoSnap = JSON.stringify(S);
+    // apply removals and moves from the latest date backwards so earlier indexes stay valid
+    const ok = AI.preview.filter(d => d.ok).map(d => d.c);
+    const order = c => ({set: 0, push: 9}[c.op] != null ? {set: 0, push: 9}[c.op] : 5);
+    ok.sort((x, y) => order(x) - order(y) || (idxOf(y.date || y.from) - idxOf(x.date || x.from)));
+    let n = 0; ok.forEach(c => { try { applyChange(c); n++; } catch (e) {} });
+    save(); AI.preview = null; AI.reply = ""; toast(n + " change" + (n === 1 ? "" : "s") + " applied"); rerender();
+  }
+  else if (a === "ai-undo") { if (undoSnap) { S = JSON.parse(undoSnap); undoSnap = null; save(); toast("Undone"); rerender(); } }
   else if (a === "cofilter") { coFilter = el.dataset.v; rerender(); }
   else if (a === "star") { const n = el.dataset.v; if (S.stars[n]) delete S.stars[n]; else S.stars[n] = 1; save(); rerender(); }
   else if (a === "copy") { const t = TEMPLATES[parseInt(el.dataset.j, 10)].body; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Copied"), () => toast("Select the text to copy")); }
@@ -601,6 +714,8 @@ document.addEventListener("change", e => {
 document.addEventListener("input", e => {
   const el = e.target;
   if (el.dataset.act === "note") { S.notes[el.dataset.id] = el.value; save(); }
+  else if (el.id === "ai-wish") { AI.wish = el.value; const pre = document.querySelector("details pre.q"); if (pre) pre.textContent = aiPrompt(); }
+  else if (el.id === "ai-reply") { AI.reply = el.value; }
   else if (el.id === "coq") { coQuery = el.value; const pos = el.selectionStart; route(); const n = $("#coq"); n.focus(); n.setSelectionRange(pos, pos); }
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "newtask") { const b = document.querySelector('[data-act="addcustom"]'); if (b) b.click(); } });
