@@ -635,7 +635,7 @@ function route() {
   const active = view === "day" ? "today" : view;
   $("#nav").innerHTML = navItems.map(([k, l]) => `<a href="#/${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("");
   $("#app").innerHTML = VIEWS[view](arg);
-  $("#foot").innerHTML = `<div class="stamp"><b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>
+  $("#foot").innerHTML = view !== "welcome" ? "" : `<div class="stamp"><b>Made by ${esc(AUTHOR.name)}</b><span>${esc(AUTHOR.title)}</span>
     <span class="links">${AUTHOR.links.filter(l => l[1]).map(l => `<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join("")}</span></div>`;
   typeHeading(view);
   if (view !== route.last) window.scrollTo(0, 0);
