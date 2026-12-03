@@ -261,6 +261,12 @@ const MODULES = [
  dr:"Read a real linker script for any Cortex-M part and annotate MEMORY and SECTIONS. Then design an A/B update: flash layout, how the bootloader picks an image, and how it rolls back.",
  lc:[[165,"Compare Version Numbers","compare-version-numbers"]],
  n:["MEMORY declares flash and RAM regions. SECTIONS places .text/.rodata in flash and .data/.bss in RAM.","The .data initial values live in flash (load address) and are copied to RAM (run address) at startup.","Bootloader: validates the app (CRC or signature), then jumps to its reset vector after setting the vector table offset and SP.","A/B slots: write the new image to the inactive slot, verify, switch, and roll back if it doesn't confirm itself.","Secure boot: verify a signature with a key the attacker can't change."]},
+{id:"emb-hwfw", tr:"emb", lv:2, pri:2, t:"HW/FW interfaces & register map versioning",
+ why:"Real hardware changes under you. Interviewers ask how you'd design drivers that survive a new chip revision.",
+ learn:[["interrupt","search for posts on device drivers and hardware abstraction layers"],["white","the chapter on creating a system architecture"]],
+ dr:"Write a probe function for a peripheral with two revisions whose register layouts differ. Read a fixed-offset ID/version register first, then pick a table of register offsets (or ops) for that revision. Every status poll gets a timeout, and unknown IDs fail cleanly with an error.",
+ lc:[],
+ n:["Treat the register map like an API: changing it without a version bump breaks every driver.","Keep ID/version registers at a fixed offset forever. PCI puts vendor/device ID at offset 0; ARM CoreSight keeps its ID registers at fixed offsets at the end of each block.","Probe defensively: read side-effect-free ID registers first, avoid read-to-clear registers and FIFOs, and put a timeout on every poll.","Generate C headers from one register description (e.g. SystemRDL or IP-XACT) so a reordered map shows up as a diff in code review.","Board revision can come from strap pins, an EEPROM or OTP, so firmware can choose the right layout even if the IP itself doesn't say."]},
 {id:"emb-sm", tr:"emb", lv:2, pri:3, t:"State machines & event-driven design",
  why:"How real firmware is structured; great for system-design style questions.",
  learn:[["samek","lessons on state machines and active objects"]],
@@ -358,7 +364,7 @@ const SEQUENCE = [
  "c-bits","c-ints","c-ptr","ds-lists","c-mem","c-struct","c-kw","ds-ring","c-arith","c-fnptr","c-ub","ds-bits",
  "arch-mem","arch-cache","emb-hw","emb-gpio","emb-irq","ds-pool","os-proc","os-lock","os-sync",
  "emb-timer","emb-comm","emb-debug","rtos-basics","rtos-ipc","emb-dma","os-sched","os-vm",
- "intv-project","cpp-basics","arch-isa","c-asm","c-stack","emb-power","emb-boot","cpp-embedded",
+ "intv-project","cpp-basics","arch-isa","c-asm","c-stack","emb-power","emb-boot","emb-hwfw","cpp-embedded",
  "@role","arch-pipe","emb-sm","intv-mock"
 ];
 const ROLE_SEQ = {storage:["st-nand","st-ftl","st-nvme"], gpu:["gpu-cuda","gpu-mem"], linux:["lx-driver","lx-dt"], general:[]};
@@ -475,5 +481,6 @@ const QBANK = {
  "gpu-cuda":[["How many threads in a warp on NVIDIA GPUs?",["16","32","64","128"],1,"Warps are 32 threads executing together."],["Do CUDA kernel launches return an error code?",["Yes, directly","No; check cudaGetLastError()","Only in debug builds","Only on failure"],1,"Launches are asynchronous; query errors afterward."]],
  "gpu-mem":[["What makes global memory access coalesced?",["Random addresses","Consecutive threads accessing consecutive addresses","Using shared memory only","Using fewer threads"],1,"The warp's accesses combine into few transactions."],["Where must __syncthreads() never be placed?",["In a kernel","In code only some threads of a block reach","After shared memory writes","At the end of a kernel"],1,"Threads that skip it leave the others waiting forever."]],
  "lx-driver":[["How does a kernel driver copy data to a user buffer?",["memcpy","copy_to_user","printk","malloc"],1,"It validates the user pointer and handles faults."],["Can you sleep inside a spinlock-held section in the kernel?",["Yes","No","Only in modules","Only on ARM"],1,"Spinlocks are atomic context; sleeping there can deadlock."]],
+ "emb-hwfw":[["Your driver must support two revisions of a peripheral with different register layouts. What should it read first?",["Any status register","A fixed-offset ID/version register","The interrupt flag register","Nothing, assume the newest layout"],1,"Read a stable ID/version register at a known offset, then choose the layout for that revision."],["Why avoid reading arbitrary registers while probing an unknown block?",["Reads are slow","Some reads have side effects (read-to-clear, FIFO pops) or can stall the bus","Reads need privileged mode","Reads wear out the hardware"],1,"Stick to side-effect-free ID registers and use timeouts until you know what you're talking to."]],
  "lx-dt":[["What is the device tree for?",["Compiling drivers","Describing hardware the kernel can't discover","Storing user files","Scheduling tasks"],1,"Boards describe their peripherals in .dts files."],["How does the kernel match a device tree node to a driver?",["By node name","By the compatible string","By address only","By interrupt number"],1,"Drivers list the compatible strings they support."]]
 };
